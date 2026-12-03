@@ -1,0 +1,168 @@
+{
+  "sequence_version": "1.3.1",
+  "qkd_bench_version": "0.1.0",
+  "python_version": "3.12.11",
+  "numpy_version": "2.5.5",
+  "git_commit": null,
+  "git_note": "the project is not a git repository yet",
+  "cpu_model": "Apple M4",
+  "cpu_count": 10,
+  "created": "2026-12-03 11:45:19",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "global_defaults_in_experiments": {
+    "source.frequency": 1000000000.0,
+    "source.mu_signal": 0.5,
+    "source.decoy_enabled": false,
+    "decoy_intensities_exp4": {
+      "mu_signal": 0.5,
+      "mu_decoy": 0.1,
+      "mu_vacuum": 0.0,
+      "p_signal": 0.8,
+      "p_decoy": 0.15,
+      "p_vacuum": 0.05
+    },
+    "detector.efficiency": 0.25,
+    "detector.dark_count_rate": 0.0,
+    "detector.dead_time_ns": 0.0,
+    "detector.afterpulse_prob": 0.0,
+    "detector.time_resolution_ps": 150,
+    "link.attenuation_db_per_km": 0.2,
+    "link.distance_km": 10.0,
+    "polarization_fidelity": 1.0,
+    "window.pulses_per_batch": 100000,
+    "window.batches_per_window": 5,
+    "note": "Isolation: every noise source and attack off unless the experiment is about it. Dead time is off (1 ps) except in exp6 (10 ns), because the theory formulas have none. polarization_fidelity: SeQUeNCe's per-photon random error is not used at all (BenchChannel passes 1.0); our drift module replaces it."
+  },
+  "package_defaults": {
+    "name": "baseline",
+    "seed": 0,
+    "bb84_keylen": 256,
+    "source": {
+      "frequency": 1000000000.0,
+      "mu_signal": 0.5,
+      "mu_decoy": 0.1,
+      "mu_vacuum": 0.0,
+      "p_signal": 0.8,
+      "p_decoy": 0.15,
+      "p_vacuum": 0.05,
+      "decoy_enabled": true
+    },
+    "link": {
+      "distance_km": 50.0,
+      "attenuation_db_per_km": 0.2,
+      "classical_delay_ps": null
+    },
+    "detector": {
+      "efficiency": 0.25,
+      "dark_count_rate": 1000.0,
+      "dead_time_ns": 10.0,
+      "time_resolution_ps": 150,
+      "afterpulse_prob": 0.02,
+      "afterpulse_tau_ns": 50.0
+    },
+    "drift": {
+      "enabled": false,
+      "theta_offset": 0.0,
+      "theta_sigma": 0.0,
+      "theta_tau_s": 300.0,
+      "phase_offset": 0.0,
+      "phase_sigma": 0.0,
+      "phase_tau_s": 300.0,
+      "chi_offset": 0.0,
+      "chi_sigma": 0.0,
+      "chi_tau_s": 300.0,
+      "diurnal_amplitude": 0.0,
+      "diurnal_phase_s": 0.0,
+      "tracking_period_s": null
+    },
+    "raman": {
+      "enabled": false,
+      "direction": "co",
+      "beta_per_km_nm": 1e-10,
+      "filter_bw_nm": 0.8,
+      "gate_fraction": 0.1,
+      "wavelength_nm": 1550.0,
+      "rate_per_mw": null,
+      "power_mw_mean": 1.0,
+      "jump_rate_per_hour": 1.0,
+      "jump_size": 0.3,
+      "power_fluct_frac": 0.02,
+      "power_fluct_tau_s": 60.0,
+      "power_diurnal_frac": 0.0,
+      "power_diurnal_phase_s": 0.0
+    },
+    "intercept_resend": {
+      "enabled": false,
+      "fraction": 0.2,
+      "policy": "fixed",
+      "qber_cap": 0.11,
+      "margin": 0.01,
+      "min_fraction": 0.02,
+      "schedule": {
+        "mode": "always",
+        "period_s": 60.0,
+        "duty": 0.5,
+        "phase_s": 0.0,
+        "mean_on_s": 30.0,
+        "mean_off_s": 60.0,
+        "start_s": 0.0
+      }
+    },
+    "jammer": {
+      "enabled": false,
+      "target_qber_increase": 0.03,
+      "policy": "fixed",
+      "qber_cap": 0.11,
+      "margin": 0.01,
+      "min_increase": 0.005,
+      "schedule": {
+        "mode": "always",
+        "period_s": 60.0,
+        "duty": 0.5,
+        "phase_s": 0.0,
+        "mean_on_s": 30.0,
+        "mean_off_s": 60.0,
+        "start_s": 0.0
+      }
+    },
+    "loss_attack": {
+      "enabled": false,
+      "extra_loss_db": 3.0,
+      "schedule": {
+        "mode": "periodic",
+        "period_s": 60.0,
+        "duty": 0.5,
+        "phase_s": 0.0,
+        "mean_on_s": 30.0,
+        "mean_off_s": 60.0,
+        "start_s": 0.0
+      }
+    },
+    "faraday": {
+      "enabled": false,
+      "rotation_rad": 0.25,
+      "schedule": {
+        "mode": "periodic",
+        "period_s": 60.0,
+        "duty": 0.5,
+        "phase_s": 0.0,
+        "mean_on_s": 30.0,
+        "mean_off_s": 60.0,
+        "start_s": 0.0
+      }
+    },
+    "window": {
+      "n_windows": 20,
+      "pulses_per_batch": 100000,
+      "batches_per_window": 10,
+      "macro_dt_s": 1.0,
+      "gap_ps": null
+    }
+  }
+}

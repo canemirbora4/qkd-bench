@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qkd-bench"
+version = "0.1.0"
+description = "SeQUeNCe-based test bed for benchmarking ML attack detectors in BB84 QKD"
+requires-python = ">=3.11"
+dependencies = ["sequence==1.3.1", "numpy", "pandas"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

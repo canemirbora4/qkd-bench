@@ -1,0 +1,4 @@
+scenario,simulator,n_pulses,wall_time_s,pulses_per_s
+bb84_10km_no_noise_modules,SeQUeNCe 1.3.1 (unmodified BB84),4900000,35.56886601448059,137760.9282793874
+bb84_10km_all_noise,SeQUeNCe 1.3.1 + qkd_bench,10000000,25.77397918701172,387988.208085436
+bb84_10km_all_noise_ir_attack,SeQUeNCe 1.3.1 + qkd_bench,10000000,30.144323110580444,331737.420784548

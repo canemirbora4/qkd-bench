@@ -1,0 +1,21 @@
+seed,dark_count_setting,dark_count_unit,gate_or_tick_duration_s,n_ticks,n_clicks
+0,10000.0,counts/s per detector (2 detectors),1e-09,125000000,2476
+0,100000.0,counts/s per detector (2 detectors),1e-09,13000000,2519
+0,1000000.0,counts/s per detector (2 detectors),1e-09,2000000,4034
+0,10000000.0,counts/s per detector (2 detectors),1e-09,1000000,19626
+1,10000.0,counts/s per detector (2 detectors),1e-09,125000000,2472
+1,100000.0,counts/s per detector (2 detectors),1e-09,13000000,2598
+1,1000000.0,counts/s per detector (2 detectors),1e-09,2000000,4003
+1,10000000.0,counts/s per detector (2 detectors),1e-09,1000000,19893
+2,10000.0,counts/s per detector (2 detectors),1e-09,125000000,2539
+2,100000.0,counts/s per detector (2 detectors),1e-09,13000000,2597
+2,1000000.0,counts/s per detector (2 detectors),1e-09,2000000,4013
+2,10000000.0,counts/s per detector (2 detectors),1e-09,1000000,19830
+3,10000.0,counts/s per detector (2 detectors),1e-09,125000000,2498
+3,100000.0,counts/s per detector (2 detectors),1e-09,13000000,2674
+3,1000000.0,counts/s per detector (2 detectors),1e-09,2000000,4042
+3,10000000.0,counts/s per detector (2 detectors),1e-09,1000000,19868
+4,10000.0,counts/s per detector (2 detectors),1e-09,125000000,2538
+4,100000.0,counts/s per detector (2 detectors),1e-09,13000000,2637
+4,1000000.0,counts/s per detector (2 detectors),1e-09,2000000,3956
+4,10000000.0,counts/s per detector (2 detectors),1e-09,1000000,19624

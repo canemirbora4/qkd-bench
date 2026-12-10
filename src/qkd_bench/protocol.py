@@ -56,6 +56,7 @@ class BenchBB84(BB84):
         return self.clock.n_windows * self.clock.batches_per_window
 
     # ---------------------------------------------------------------- Alice
+    # Adapted from SeQUeNCe BB84.start_protocol (sequence/qkd/BB84.py).
     def start_protocol(self) -> None:
         if len(self.key_lengths) == 0:
             self.ready = True
@@ -89,6 +90,7 @@ class BenchBB84(BB84):
         self.owner.timeline.schedule(Event(self.start_time, Process(self, "begin_photon_pulse", [])))
         self.last_key_time = self.owner.timeline.now()
 
+    # Adapted from SeQUeNCe BB84.begin_photon_pulse, including its shutdown branch (sequence/qkd/BB84.py).
     def begin_photon_pulse(self) -> None:
         now = self.owner.timeline.now()
         if self.working and self.batch_index < self.total_batches and now < self.end_run_times[0]:
@@ -118,12 +120,14 @@ class BenchBB84(BB84):
             self.owner.timeline.schedule(Event(t, Process(self, "start_protocol", [])))
 
     # ------------------------------------------------------------------ Bob
+    # Adapted from SeQUeNCe BB84.set_measure_basis_list (sequence/qkd/BB84.py).
     def set_measure_basis_list(self) -> None:
         num_pulses = int(round(self.light_time * self.ls_freq))
         basis_list = np.random.choice([0, 1], num_pulses)
         self.basis_lists.append(basis_list)
         self.owner.components[self.qsd_name].set_basis_list(basis_list, self.start_time, self.ls_freq)
 
+    # Adapted from SeQUeNCe the guard in BB84.received_message (sequence/qkd/BB84.py).
     def _active(self) -> bool:
         return (self.working and len(self.end_run_times) > 0
                 and self.owner.timeline.now() < self.end_run_times[0])
@@ -131,6 +135,7 @@ class BenchBB84(BB84):
     def _qdelay(self) -> int:
         return self.owner.qchannels[self.another.owner.name].delay
 
+    # Adapted from SeQUeNCe BB84.end_photon_pulse (sequence/qkd/BB84.py).
     def end_photon_pulse(self) -> None:
         if not self._active():
             return
@@ -170,6 +175,7 @@ class BenchBB84(BB84):
 class BenchQKDNode(QKDNode):
     """QKDNode with a decoy source, afterpulsing receiver and BenchBB84."""
 
+    # Adapted from SeQUeNCe QKDNode.__init__ (sequence/topology/node.py).
     def __init__(self, name, timeline, clock, logger, mus, probs, detector_kwargs,
                  source_rng: np.random.Generator, seed=None):
         Node.__init__(self, name, timeline, seed)
@@ -199,6 +205,7 @@ class BenchQKDNode(QKDNode):
         self._pending = [[], []]        # detection times past the end of the previous batch
         self._last_click = None         # (window, global slot) of the previous click
 
+    # Adapted from SeQUeNCe QKDNode.receive_message (sequence/topology/node.py).
     def receive_message(self, src: str, msg) -> None:
         # SeQUeNCe matches `type(protocol) == msg.protocol_type`, which rejects subclasses
         for protocol in self.protocols:
@@ -207,6 +214,7 @@ class BenchQKDNode(QKDNode):
                 return
         raise RuntimeError(f"no protocol on {self.name} accepts {msg.protocol_type}")
 
+    # Adapted from SeQUeNCe QKDNode.get_bits (sequence/topology/node.py).
     def get_bits(self, light_time, start_time, frequency, detector_name, batch_index=0):
         """SeQUeNCe's QKDNode.get_bits, plus click flags and an inter-click interval histogram.
 

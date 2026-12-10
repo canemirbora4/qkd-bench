@@ -27,6 +27,7 @@ from sequence.kernel.quantum_state.free import FreeQuantumState
 from sequence.utils.encoding import polarization
 
 
+# Adapted from SeQUeNCe Photon.__init__ (sequence/components/photon.py).
 def fast_photon(timeline, state: tuple, name: str = "", wavelength: float = 1550, location=None) -> Photon:
     """Create a free polarization photon without Photon.__init__'s per-photon checks.
 
@@ -78,6 +79,7 @@ class DecoyLightSource(LightSource):
         self.rng = rng
         self.last_classes: np.ndarray | None = None
 
+    # Adapted from SeQUeNCe LightSource.emit (sequence/components/light_source.py).
     def emit(self, state_list) -> None:
         n = len(state_list)
         if len(self.mus) == 1:
@@ -144,6 +146,7 @@ class AfterpulsingDetector(Detector):
         self.n_clicks = self.n_afterpulses = self.n_afterpulses_lost = 0
         super().init()
 
+    # Adapted from SeQUeNCe Detector.add_dark_count (sequence/components/detector.py).
     def add_dark_count(self) -> None:
         """SeQUeNCe's Poisson dark counts, drawn from this detector's own stream."""
         dt = int(self.dark_rng.exponential(1 / self.dark_count) * 1e12)
@@ -151,6 +154,7 @@ class AfterpulsingDetector(Detector):
         self.timeline.schedule(Event(t, Process(self, "add_dark_count", [])))
         self.timeline.schedule(Event(t, Process(self, "record_detection", [])))
 
+    # Adapted from SeQUeNCe Detector.record_detection (sequence/components/detector.py).
     def record_detection(self) -> bool:
         """Record a click unless the detector is dead. Returns True if recorded."""
         now = self.timeline.now()
@@ -182,6 +186,7 @@ class BenchQSDetector(QSDetectorPolarization):
     would register detectors under the same timeline names twice.
     """
 
+    # Adapted from SeQUeNCe QSDetectorPolarization.__init__ (sequence/components/detector.py).
     def __init__(self, name, timeline, **detector_kwargs):
         QSDetector.__init__(self, name, timeline)
         for i in range(2):
@@ -194,6 +199,7 @@ class BenchQSDetector(QSDetectorPolarization):
         self.trigger_times = [[], []]
         self.components = [self.splitter] + self.detectors
 
+    # Adapted from SeQUeNCe BeamSplitter.get and Detector.get (sequence/components/beam_splitter.py, detector.py).
     def receive_noise(self, photon, rng: np.random.Generator) -> None:
         """Measure a noise photon exactly like BeamSplitter.get + Detector.get, but with `rng`.
 

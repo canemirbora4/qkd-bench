@@ -67,6 +67,7 @@ class BenchChannel(QuantumChannel):
     def transmit(self, qubit, source) -> None:
         self.transmit_at(qubit, source, self.timeline.now())
 
+    # Adapted from SeQUeNCe QuantumChannel.transmit (sequence/components/optical_channel.py).
     def transmit_at(self, qubit, source, now: int) -> None:
         """Send a photon that leaves Alice at time `now` (>= timeline.now())."""
         assert self.delay >= 0, f"channel {self.name} not initialised"

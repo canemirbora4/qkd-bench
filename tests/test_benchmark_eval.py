@@ -99,3 +99,14 @@ def test_evaluate_end_to_end_with_qber_threshold(tmp_path):
     for f in ("per_attack.csv", "natural_qber.csv", "meta.json", "notes.md", "figures/auc_heatmap.png",
               "figures/tpr_far.png"):
         assert (tmp_path / "out" / f).exists(), f
+
+
+def test_duplicate_scenario_names_across_folders_raise(tmp_path):
+    from qkd_bench.benchmark.evaluate import load
+    for d, seed in (("a", 1), ("b", 2)):
+        (tmp_path / d).mkdir()
+        labelled(2, "S4b__none__", seed).to_csv(tmp_path / d / "windows.csv", index=False)
+    with pytest.raises(ValueError, match="appears in both"):
+        load([tmp_path / "a", tmp_path / "b"])
+    frames = load([tmp_path / "a"])
+    assert set(frames) == {"S4b"}

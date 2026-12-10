@@ -26,8 +26,27 @@ FIXED_RULE = "qber_threshold@0.11"
 METRICS = ("auc", "tpr", "far", "episode_detection", "median_delay", "threshold")
 
 
-def load(data_dir: str | Path) -> dict[str, pd.DataFrame]:
-    df = pd.read_csv(Path(data_dir) / "windows.csv")
+def _dirs(data_dirs) -> list[Path]:
+    if isinstance(data_dirs, (str, Path)):
+        data_dirs = [data_dirs]
+    return [Path(d) for d in data_dirs]
+
+
+def read_windows(data_dirs) -> pd.DataFrame:
+    """Concatenate windows.csv of one or more data folders; a scenario may appear in one folder only."""
+    parts, seen = [], {}
+    for d in _dirs(data_dirs):
+        part = pd.read_csv(d / "windows.csv")
+        for name in part["scenario"].unique():
+            if name in seen:
+                raise ValueError(f"scenario {name!r} appears in both {seen[name]} and {d}")
+            seen[name] = d
+        parts.append(part)
+    return pd.concat(parts, ignore_index=True)
+
+
+def load(data_dirs) -> dict[str, pd.DataFrame]:
+    df = read_windows(data_dirs)
     df["set"] = df["scenario"].map(sc.set_of)
     return {name: g.drop(columns="set").reset_index(drop=True) for name, g in df.groupby("set")}
 
@@ -52,6 +71,11 @@ def fit_and_score(det, frames: dict[str, pd.DataFrame], train: str = sc.TRAIN_SE
     return {n: det.score(split_xy(frames[n])[0]) for n in names}
 
 
+def test_sets(frames) -> list[str]:
+    """The test sets present in the data, in table order."""
+    return [t for t in sc.TEST_SETS if t in frames]
+
+
 def _job(args):
     name, seed, data_dir = args
     os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -60,7 +84,7 @@ def _job(args):
     frames = load(data_dir)
     t0 = time.time()
     det = make(name, seed)
-    scores = fit_and_score(det, frames, score_sets=[sc.VAL_SET, *sc.TEST_SETS])
+    scores = fit_and_score(det, frames, score_sets=[sc.VAL_SET, *test_sets(frames)])
     extra = {"epochs": getattr(det, "epochs_run", None)}
     if hasattr(det, "model") and hasattr(det.model, "best_iteration"):
         try:
@@ -77,7 +101,9 @@ def _summary(values: list[float]) -> tuple[float, float]:
     return float(np.nanmean(a)), float(np.nanstd(a)) if len(a) > 1 else 0.0
 
 
-def evaluate(data_dir: str, out_dir: str, jobs: int = 8, detectors=None) -> None:
+def evaluate(data_dir, out_dir: str, jobs: int = 8, detectors=None) -> None:
+    """data_dir: one data folder or a list of folders (their windows.csv are concatenated)."""
+    data_dir = [str(d) for d in _dirs(data_dir)]
     t_start = time.time()
     out = Path(out_dir)
     (out / "figures").mkdir(parents=True, exist_ok=True)
@@ -100,7 +126,7 @@ def evaluate(data_dir: str, out_dir: str, jobs: int = 8, detectors=None) -> None
         if name == "qber_threshold":
             variants.append((FIXED_RULE, 0.11))
         for label, thr in variants:
-            for ts in sc.TEST_SETS:
+            for ts in test_sets(frames):
                 m = window_metrics(frames[ts], scores[ts], thr)
                 rows.append({"detector": label, "seed": seed, "test_set": ts, **m})
                 for attack, (n, tpr) in per_attack_tpr(frames[ts], scores[ts], thr).items():
@@ -129,9 +155,9 @@ def evaluate(data_dir: str, out_dir: str, jobs: int = 8, detectors=None) -> None
     print(f"evaluation done in {eval_s:.0f}s")
 
 
-def natural_qber(data_dir: str | Path) -> pd.DataFrame:
+def natural_qber(data_dir) -> pd.DataFrame:
     """Honest-window QBER per condition (distance and noise level)."""
-    df = pd.read_csv(Path(data_dir) / "windows.csv")
+    df = read_windows(data_dir)
     df = df[~df["is_attack"].astype(bool)].copy()
     df["set"] = df["scenario"].map(sc.set_of)
     df["condition"] = df["set"].map(sc.condition_of)
@@ -152,7 +178,8 @@ def _pivot(results_df: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.Data
     mean = r.pivot(index="detector", columns="test_set", values="mean")
     std = r.pivot(index="detector", columns="test_set", values="std")
     order = [d for d in [*DETECTOR_IDS, FIXED_RULE] if d in mean.index]
-    return mean.loc[order, list(sc.TEST_SETS)], std.loc[order, list(sc.TEST_SETS)]
+    cols = [t for t in sc.TEST_SETS if t in mean.columns]
+    return mean.loc[order, cols], std.loc[order, cols]
 
 
 def _label(det: str) -> str:
@@ -185,7 +212,8 @@ def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
     tpr, tpr_sd = _pivot(results_df, "tpr")
     far, far_sd = _pivot(results_df, "far")
     dets = list(tpr.index)
-    x = np.arange(len(sc.TEST_SETS))
+    sets = list(tpr.columns)
+    x = np.arange(len(sets))
     w = 0.8 / len(dets)
     colors = plt.get_cmap("tab10")
     fig, axes = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
@@ -199,7 +227,7 @@ def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
     axes[1].axhline(TARGET_FAR, color="black", ls="--", lw=1, label="target FAR 1%")
     axes[1].set_ylabel("FAR (honest windows)")
     axes[1].set_yscale("symlog", linthresh=0.01)
-    axes[1].set_xticks(x, sc.TEST_SETS)
+    axes[1].set_xticks(x, sets)
     axes[1].legend(loc="upper left", fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, ncol=len(dets), fontsize=9, loc="upper center", bbox_to_anchor=(0.5, 0.995),
@@ -237,8 +265,11 @@ def _git() -> str | None:
         return None
 
 
-def write_meta(out: Path, data_dir: str, timing: list[dict], eval_s: float) -> None:
-    gen = Path(data_dir) / "generate_time.json"
+def write_meta(out: Path, data_dir, timing: list[dict], eval_s: float) -> None:
+    gen = {}
+    for d in _dirs(data_dir):
+        f = d / "generate_time.json"
+        gen[d.name] = json.loads(f.read_text()) if f.exists() else None
     meta = {
         "versions": _versions(),
         "git_head_at_evaluation": _git(),
@@ -249,7 +280,7 @@ def write_meta(out: Path, data_dir: str, timing: list[dict], eval_s: float) -> N
         "seed_rule": f"seed = offset + {sc.SEED_STRIDE} * attack_config_index + i",
         "model_seeds": list(MODEL_SEEDS),
         "target_far": TARGET_FAR,
-        "generation": json.loads(gen.read_text()) if gen.exists() else None,
+        "generation": gen,
         "evaluation_wall_s": eval_s,
         "fit_and_score_s": timing,
     }

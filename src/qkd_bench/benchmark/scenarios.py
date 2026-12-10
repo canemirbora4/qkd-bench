@@ -65,7 +65,28 @@ A_ADAPT = {
     "ir_jam_cap": {**_attack("intercept_resend", policy="cap", fraction=1.0),
                    **_attack("jammer", policy="cap", target_qber_increase=0.2)},
 }
-ATTACK_SETS = {"A_train": A_TRAIN, "A_unseen": A_UNSEEN, "A_adapt": A_ADAPT}
+
+
+def _adapt_with_cap(cap: float, margin: float) -> dict:
+    """A_ADAPT with the cap policy aiming at QBER cap - margin on every attack."""
+    out = {"none": {}}
+    for name, over in A_ADAPT.items():
+        if name == "none":
+            continue
+        out[name] = dict(over)
+        for section in ("intercept_resend", "jammer"):
+            if f"{section}.enabled" in over:
+                out[name][f"{section}.qber_cap"] = cap
+                out[name][f"{section}.margin"] = margin
+    return out
+
+
+# S4 aims under 11%, i.e. above the calibrated thresholds (D0's is about 0.058 in v1).
+# S4b stays under D0's calibrated alarm level; S4c hides inside the honest spread.
+A_ADAPT_S4B = _adapt_with_cap(0.058, 0.01)
+A_ADAPT_S4C = _adapt_with_cap(0.045, 0.01)
+ATTACK_SETS = {"A_train": A_TRAIN, "A_unseen": A_UNSEEN, "A_adapt": A_ADAPT,
+               "A_adapt_s4b": A_ADAPT_S4B, "A_adapt_s4c": A_ADAPT_S4C}
 
 # set -> (distance km, noise level, attack set, seeds per attack config, seed offset)
 SETS = {
@@ -77,11 +98,13 @@ SETS = {
     "S2b": (50.0, "medium", "A_train", 5, 600_000),
     "S3": (25.0, "medium", "A_unseen", 5, 700_000),
     "S4": (25.0, "medium", "A_adapt", 5, 800_000),
+    "S4b": (25.0, "medium", "A_adapt_s4b", 5, 1_000_000),
+    "S4c": (25.0, "medium", "A_adapt_s4c", 5, 1_100_000),
     # honest runs at the low noise level, only for natural_qber.csv
     "C_low": (25.0, "low", "A_train", 5, 900_000),
 }
 TRAIN_SET, VAL_SET = "T", "V"
-TEST_SETS = ("S0", "S1", "S2a", "S2b", "S3", "S4")
+TEST_SETS = ("S0", "S1", "S2a", "S2b", "S3", "S4", "S4b", "S4c")
 SEED_STRIDE = 1_000      # seed = offset + SEED_STRIDE * config index + i
 
 

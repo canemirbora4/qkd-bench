@@ -31,3 +31,20 @@ def test_committed_scenario_table_matches_code():
     path = Path(__file__).resolve().parents[1] / "benchmark" / "scenarios_v1.json"
     stored = [ScenarioConfig.from_dict(d) for d in json.loads(path.read_text())]
     assert stored == sc.all_configs()
+
+
+def test_stealthy_sets_differ_from_s4_only_in_the_cap():
+    from dataclasses import replace
+    s4 = {c.name.split("__", 1)[1]: c for c in sc.set_configs("S4")}
+    for name, cap in (("S4b", 0.058), ("S4c", 0.045)):
+        cfgs = sc.set_configs(name)
+        assert len(cfgs) == 20 and name in sc.TEST_SETS
+        for c in cfgs:
+            ref = s4[c.name.split("__", 1)[1]]
+            for section in ("intercept_resend", "jammer"):
+                a, b = getattr(c, section), getattr(ref, section)
+                if a.enabled:
+                    assert (a.qber_cap, a.margin) == (cap, 0.01)
+                assert replace(a, qber_cap=b.qber_cap, margin=b.margin) == b
+            assert (c.link, c.drift, c.raman, c.window, c.detector, c.source) == \
+                   (ref.link, ref.drift, ref.raman, ref.window, ref.detector, ref.source)

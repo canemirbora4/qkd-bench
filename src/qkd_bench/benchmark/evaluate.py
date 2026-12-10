@@ -1,0 +1,287 @@
+"""Train every detector once on T (early stopping on V), calibrate a 1% FAR threshold on V's
+honest windows, and score the test sets S0-S4 with the same model and threshold."""
+
+from __future__ import annotations
+
+import json
+import multiprocessing as mp
+import os
+import platform
+import subprocess
+import time
+from importlib import metadata
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..columns import FEATURE_COLUMNS, ID_COLUMNS
+from . import scenarios as sc
+from .metrics import TARGET_FAR, per_attack_tpr, threshold_at_far, window_metrics
+
+DETECTOR_IDS = {"qber_threshold": "D0", "xgb_window": "D1", "xgb_temporal": "D2", "lstm": "D3",
+                "iforest": "D4"}
+MODEL_SEEDS = (0, 1, 2)
+FIXED_RULE = "qber_threshold@0.11"
+METRICS = ("auc", "tpr", "far", "episode_detection", "median_delay", "threshold")
+
+
+def load(data_dir: str | Path) -> dict[str, pd.DataFrame]:
+    df = pd.read_csv(Path(data_dir) / "windows.csv")
+    df["set"] = df["scenario"].map(sc.set_of)
+    return {name: g.drop(columns="set").reset_index(drop=True) for name, g in df.groupby("set")}
+
+
+def split_xy(frame: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
+    """Detector input (ID and feature columns only) and is_attack."""
+    cols = [c for c in list(ID_COLUMNS) + list(FEATURE_COLUMNS) if c in frame.columns]
+    return frame[cols], frame["is_attack"].to_numpy(bool).astype(int)
+
+
+def fit_and_score(det, frames: dict[str, pd.DataFrame], train: str = sc.TRAIN_SET,
+                  val: str = sc.VAL_SET, score_sets=None) -> dict[str, np.ndarray]:
+    """Fit on `train` (honest windows only for one-class detectors), early-stop on `val`,
+    and return the scores of every other set. Only ID and feature columns reach the detector."""
+    X, y = split_xy(frames[train])
+    Xv, yv = split_xy(frames[val])
+    if not det.supervised:
+        keep = y == 0
+        X, y = X[keep], y[keep]
+    det.fit(X, y, Xv, yv)
+    names = score_sets if score_sets is not None else [n for n in frames if n != train]
+    return {n: det.score(split_xy(frames[n])[0]) for n in names}
+
+
+def _job(args):
+    name, seed, data_dir = args
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    from ..detectors import make
+
+    frames = load(data_dir)
+    t0 = time.time()
+    det = make(name, seed)
+    scores = fit_and_score(det, frames, score_sets=[sc.VAL_SET, *sc.TEST_SETS])
+    extra = {"epochs": getattr(det, "epochs_run", None)}
+    if hasattr(det, "model") and hasattr(det.model, "best_iteration"):
+        try:
+            extra["best_iteration"] = int(det.model.best_iteration)
+        except Exception:
+            pass
+    return name, seed, scores, time.time() - t0, extra
+
+
+def _summary(values: list[float]) -> tuple[float, float]:
+    a = np.asarray(values, float)
+    if np.all(np.isnan(a)):
+        return float("nan"), float("nan")
+    return float(np.nanmean(a)), float(np.nanstd(a)) if len(a) > 1 else 0.0
+
+
+def evaluate(data_dir: str, out_dir: str, jobs: int = 8, detectors=None) -> None:
+    t_start = time.time()
+    out = Path(out_dir)
+    (out / "figures").mkdir(parents=True, exist_ok=True)
+    frames = load(data_dir)
+    names = list(detectors or DETECTOR_IDS)
+    tasks = [(n, s, data_dir) for n in names for s in ((0,) if n == "qber_threshold" else MODEL_SEEDS)]
+    tasks.sort(key=lambda t: t[0] != "lstm")         # slowest first
+    results = []
+    with mp.get_context("spawn").Pool(min(jobs, len(tasks)), maxtasksperchild=1) as pool:
+        for r in pool.imap_unordered(_job, tasks):
+            results.append(r)
+            print(f"{r[0]} seed {r[1]}: {r[3]:.0f}s", flush=True)
+    results.sort(key=lambda r: (names.index(r[0]), r[1]))
+
+    v_honest = frames[sc.VAL_SET]["is_attack"].to_numpy(bool) == 0
+    rows, attack_rows, timing = [], [], []
+    for name, seed, scores, fit_s, extra in results:
+        timing.append({"detector": name, "seed": seed, "fit_and_score_s": fit_s, **extra})
+        variants = [(name, threshold_at_far(scores[sc.VAL_SET][v_honest]))]
+        if name == "qber_threshold":
+            variants.append((FIXED_RULE, 0.11))
+        for label, thr in variants:
+            for ts in sc.TEST_SETS:
+                m = window_metrics(frames[ts], scores[ts], thr)
+                rows.append({"detector": label, "seed": seed, "test_set": ts, **m})
+                for attack, (n, tpr) in per_attack_tpr(frames[ts], scores[ts], thr).items():
+                    attack_rows.append({"detector": label, "seed": seed, "test_set": ts, "attack": attack,
+                                        "n_windows": n, "tpr": tpr})
+    raw = pd.DataFrame(rows)
+    long = []
+    for (det, ts), g in raw.groupby(["detector", "test_set"], sort=False):
+        for metric in METRICS:
+            mean, std = _summary(g[metric].tolist())
+            long.append({"detector": det, "test_set": ts, "metric": metric, "mean": mean, "std": std,
+                         "n_seeds": len(g)})
+    results_df = pd.DataFrame(long)
+    results_df.to_csv(out / "results.csv", index=False)
+    pa = pd.DataFrame(attack_rows).groupby(["detector", "test_set", "attack"], sort=False).agg(
+        n_windows=("n_windows", "first"), tpr_mean=("tpr", "mean"), tpr_std=("tpr", "std")).reset_index()
+    pa["tpr_std"] = pa["tpr_std"].fillna(0.0)
+    pa.to_csv(out / "per_attack.csv", index=False)
+    natural = natural_qber(data_dir)
+    natural.to_csv(out / "natural_qber.csv", index=False)
+
+    figures(results_df, out / "figures")
+    eval_s = time.time() - t_start
+    write_meta(out, data_dir, timing, eval_s)
+    write_notes(out, results_df, pa, natural)
+    print(f"evaluation done in {eval_s:.0f}s")
+
+
+def natural_qber(data_dir: str | Path) -> pd.DataFrame:
+    """Honest-window QBER per condition (distance and noise level)."""
+    df = pd.read_csv(Path(data_dir) / "windows.csv")
+    df = df[~df["is_attack"].astype(bool)].copy()
+    df["set"] = df["scenario"].map(sc.set_of)
+    df["condition"] = df["set"].map(sc.condition_of)
+    rows = []
+    for cond, g in df.groupby("condition"):
+        sets = sorted(g["set"].unique(), key=list(sc.SETS).index)
+        q = g["qber"]
+        rows.append({"condition": cond, "sets": " ".join(sets), "honest_windows": len(g),
+                     "mean": q.mean(), "p95": q.quantile(0.95), "max": q.max()})
+    order = ["25 km, low noise", "25 km, medium noise", "25 km, high noise", "10 km, medium noise",
+             "50 km, medium noise"]
+    return pd.DataFrame(rows).set_index("condition").loc[[o for o in order if o in {r["condition"] for r in rows}]] \
+        .reset_index()
+
+
+def _pivot(results_df: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    r = results_df[results_df.metric == metric]
+    mean = r.pivot(index="detector", columns="test_set", values="mean")
+    std = r.pivot(index="detector", columns="test_set", values="std")
+    order = [d for d in [*DETECTOR_IDS, FIXED_RULE] if d in mean.index]
+    return mean.loc[order, list(sc.TEST_SETS)], std.loc[order, list(sc.TEST_SETS)]
+
+
+def _label(det: str) -> str:
+    if det == FIXED_RULE:
+        return "D0 qber > 0.11"
+    return f"{DETECTOR_IDS.get(det, '?')} {det}"
+
+
+def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    mean, _ = _pivot(results_df, "auc")
+    mean = mean.drop(index=FIXED_RULE, errors="ignore")
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    im = ax.imshow(mean.to_numpy(), cmap="viridis", vmin=0.5, vmax=1.0, aspect="auto")
+    ax.set_xticks(range(mean.shape[1]), mean.columns)
+    ax.set_yticks(range(mean.shape[0]), [_label(d) for d in mean.index])
+    for i in range(mean.shape[0]):
+        for j in range(mean.shape[1]):
+            v = mean.iat[i, j]
+            ax.text(j, i, f"{v:.3f}", ha="center", va="center", color="white" if v < 0.8 else "black", fontsize=10)
+    ax.set_title("AUC by test set (mean over model seeds)")
+    fig.colorbar(im, ax=ax, label="AUC")
+    fig.tight_layout()
+    fig.savefig(fig_dir / "auc_heatmap.png", dpi=160)
+    plt.close(fig)
+
+    tpr, tpr_sd = _pivot(results_df, "tpr")
+    far, far_sd = _pivot(results_df, "far")
+    dets = list(tpr.index)
+    x = np.arange(len(sc.TEST_SETS))
+    w = 0.8 / len(dets)
+    colors = plt.get_cmap("tab10")
+    fig, axes = plt.subplots(2, 1, figsize=(11, 6.5), sharex=True)
+    for k, d in enumerate(dets):
+        off = (k - (len(dets) - 1) / 2) * w
+        axes[0].bar(x + off, tpr.loc[d], w, yerr=tpr_sd.loc[d], color=colors(k), label=_label(d), capsize=2)
+        axes[1].bar(x + off, far.loc[d], w, yerr=far_sd.loc[d], color=colors(k), capsize=2)
+    axes[0].set_ylabel("TPR (attacked windows)")
+    axes[0].set_ylim(0, 1)
+    axes[0].set_title("Detection rate and realized false alarm rate (threshold: 1% FAR on V)")
+    axes[1].axhline(TARGET_FAR, color="black", ls="--", lw=1, label="target FAR 1%")
+    axes[1].set_ylabel("FAR (honest windows)")
+    axes[1].set_yscale("symlog", linthresh=0.01)
+    axes[1].set_xticks(x, sc.TEST_SETS)
+    axes[1].legend(loc="upper left", fontsize=9)
+    axes[0].legend(ncol=3, fontsize=9, loc="upper right")
+    for ax in axes:
+        ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "tpr_far.png", dpi=160)
+    plt.close(fig)
+
+
+def _versions() -> dict:
+    def ver(p):
+        try:
+            return metadata.version(p)
+        except metadata.PackageNotFoundError:
+            return None
+    return {p: ver(p) for p in ("qkd-bench", "sequence", "numpy", "pandas", "scikit-learn", "xgboost",
+                                "torch", "matplotlib")} | {"python": platform.python_version()}
+
+
+def _cpu() -> str:
+    try:
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                              timeout=5).stdout.strip() or platform.processor()
+    except Exception:
+        return platform.processor()
+
+
+def _git() -> str | None:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              timeout=5).stdout.strip() or None
+    except Exception:
+        return None
+
+
+def write_meta(out: Path, data_dir: str, timing: list[dict], eval_s: float) -> None:
+    gen = Path(data_dir) / "generate_time.json"
+    meta = {
+        "versions": _versions(),
+        "git_commit_of_code": _git(),
+        "cpu": _cpu(),
+        "cpu_count": os.cpu_count(),
+        "sets": {k: {"distance_km": v[0], "noise": v[1], "attacks": v[2], "seeds_per_config": v[3],
+                     "seed_offset": v[4]} for k, v in sc.SETS.items()},
+        "seed_rule": f"seed = offset + {sc.SEED_STRIDE} * attack_config_index + i",
+        "model_seeds": list(MODEL_SEEDS),
+        "target_far": TARGET_FAR,
+        "generation": json.loads(gen.read_text()) if gen.exists() else None,
+        "evaluation_wall_s": eval_s,
+        "fit_and_score_s": timing,
+    }
+    (out / "meta.json").write_text(json.dumps(meta, indent=2, default=float) + "\n")
+
+
+def _fmt(m: float, s: float, digits: int = 3) -> str:
+    if np.isnan(m):
+        return "n/a"
+    return f"{m:.{digits}f} ± {s:.{digits}f}" if s > 0 else f"{m:.{digits}f}"
+
+
+def _md(mean: pd.DataFrame, std: pd.DataFrame, digits: int = 3) -> str:
+    cols = list(mean.columns)
+    lines = ["| detector | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    for d in mean.index:
+        lines.append(f"| {_label(d)} | " + " | ".join(_fmt(mean.at[d, c], std.at[d, c], digits) for c in cols) + " |")
+    return "\n".join(lines)
+
+
+def write_notes(out: Path, results_df: pd.DataFrame, pa: pd.DataFrame, natural: pd.DataFrame) -> None:
+    from .notes import NOTES
+
+    auc_m, auc_s = _pivot(results_df, "auc")
+    auc_m, auc_s = auc_m.drop(index=FIXED_RULE), auc_s.drop(index=FIXED_RULE)
+    tpr_m, tpr_s = _pivot(results_df, "tpr")
+    far_m, far_s = _pivot(results_df, "far")
+    drop = auc_m.sub(auc_m["S0"], axis=0).drop(columns="S0")
+    nat = ["| condition | sets | honest windows | mean | p95 | max |", "|---|---|---|---|---|---|"]
+    for r in natural.itertuples():
+        nat.append(f"| {r.condition} | {r.sets} | {r.honest_windows} | {r.mean:.4f} | {r.p95:.4f} | {r.max:.4f} |")
+    text = NOTES.format(
+        natural="\n".join(nat),
+        auc=_md(auc_m, auc_s), tpr=_md(tpr_m, tpr_s), far=_md(far_m, far_s),
+        drop=_md(drop, drop * 0),
+    )
+    (out / "notes.md").write_text(text)

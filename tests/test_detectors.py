@@ -8,13 +8,16 @@ from qkd_bench import LABEL_COLUMNS
 from qkd_bench.detectors import DETECTORS, make
 from synthetic import synthetic_runs
 
-pytest.importorskip("xgboost")
+for _mod in ("xgboost", "torch", "sklearn"):
+    pytest.importorskip(_mod)
 
 
 def fitted(name, seed=0):
     X, y = synthetic_runs(8, 15, seed=1)
     Xv, yv = synthetic_runs(4, 15, seed=2, prefix="val")
     det = make(name, seed)
+    if hasattr(det, "max_epochs"):
+        det.max_epochs = 2                     # keep the LSTM fast in tests
     if not det.supervised:
         keep = y == 0
         X, y = X[keep], y[keep]

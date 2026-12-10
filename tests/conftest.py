@@ -1,5 +1,9 @@
 """Shared helpers. Every test compares simulation output with a closed-form expectation."""
 
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")   # see qkd_bench/detectors/__init__.py
+
 import numpy as np
 import pytest
 

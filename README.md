@@ -1,5 +1,7 @@
 # qkd-bench
 
+[![tests](https://github.com/canemirbora4/qkd-bench/actions/workflows/tests.yml/badge.svg)](https://github.com/canemirbora4/qkd-bench/actions/workflows/tests.yml)
+
 A test bed for benchmarking ML attack detectors for BB84 QKD, built on
 [SeQUeNCe](https://github.com/sequence-toolbox/SeQUeNCe) 1.3.1. It simulates a decoy-state
 BB84 link with realistic noise and attacks and writes a labelled dataset with one row per time

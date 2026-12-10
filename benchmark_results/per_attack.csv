@@ -11,6 +11,10 @@ qber_threshold,S3,faraday,170,0.8705882352941177,0.0
 qber_threshold,S3,loss,130,0.1,0.0
 qber_threshold,S4,intercept_resend,182,1.0,0.0
 qber_threshold,S4,jamming,109,1.0,0.0
+qber_threshold,S4b,intercept_resend,140,0.0,0.0
+qber_threshold,S4b,jamming,107,0.0,0.0
+qber_threshold,S4c,intercept_resend,135,0.0,0.0
+qber_threshold,S4c,jamming,63,0.0,0.0
 qber_threshold@0.11,S0,intercept_resend,258,0.003875968992248062,0.0
 qber_threshold@0.11,S0,jamming,159,0.0,0.0
 qber_threshold@0.11,S1,intercept_resend,265,0.29056603773584905,0.0
@@ -23,6 +27,10 @@ qber_threshold@0.11,S3,faraday,170,0.4,0.0
 qber_threshold@0.11,S3,loss,130,0.0,0.0
 qber_threshold@0.11,S4,intercept_resend,182,0.027472527472527472,0.0
 qber_threshold@0.11,S4,jamming,109,0.01834862385321101,0.0
+qber_threshold@0.11,S4b,intercept_resend,140,0.0,0.0
+qber_threshold@0.11,S4b,jamming,107,0.0,0.0
+qber_threshold@0.11,S4c,intercept_resend,135,0.0,0.0
+qber_threshold@0.11,S4c,jamming,63,0.0,0.0
 xgb_window,S0,intercept_resend,258,0.9896640826873385,0.0022377917410450732
 xgb_window,S0,jamming,159,1.0,0.0
 xgb_window,S1,intercept_resend,265,1.0,0.0
@@ -35,6 +43,10 @@ xgb_window,S3,faraday,170,0.8666666666666667,0.00339617805405661
 xgb_window,S3,loss,130,0.4461538461538462,0.02035193316203532
 xgb_window,S4,intercept_resend,182,1.0,0.0
 xgb_window,S4,jamming,109,1.0,0.0
+xgb_window,S4b,intercept_resend,140,0.9119047619047619,0.0041239304942115975
+xgb_window,S4b,jamming,107,0.9719626168224299,0.0
+xgb_window,S4c,intercept_resend,135,0.2074074074074074,0.014814814814814808
+xgb_window,S4c,jamming,63,0.4973544973544974,0.009164289987136908
 xgb_temporal,S0,intercept_resend,258,0.9870801033591731,0.0022377917410450732
 xgb_temporal,S0,jamming,159,1.0,0.0
 xgb_temporal,S1,intercept_resend,265,1.0,0.0
@@ -47,6 +59,10 @@ xgb_temporal,S3,faraday,170,0.8647058823529412,0.0
 xgb_temporal,S3,loss,130,0.3769230769230769,0.05547001962252291
 xgb_temporal,S4,intercept_resend,182,1.0,0.0
 xgb_temporal,S4,jamming,109,1.0,0.0
+xgb_temporal,S4b,intercept_resend,140,0.9166666666666666,0.008247860988423195
+xgb_temporal,S4b,jamming,107,0.9719626168224299,0.0
+xgb_temporal,S4c,intercept_resend,135,0.1851851851851852,0.007407407407407401
+xgb_temporal,S4c,jamming,63,0.45502645502645506,0.024246432248443597
 lstm,S0,intercept_resend,258,0.9896640826873385,0.0022377917410450732
 lstm,S0,jamming,159,1.0,0.0
 lstm,S1,intercept_resend,265,1.0,0.0
@@ -59,6 +75,10 @@ lstm,S3,faraday,170,0.8411764705882353,0.0117647058823529
 lstm,S3,loss,130,0.9717948717948718,0.027014496802186524
 lstm,S4,intercept_resend,182,1.0,0.0
 lstm,S4,jamming,109,1.0,0.0
+lstm,S4b,intercept_resend,140,0.8476190476190476,0.02973808570665904
+lstm,S4b,jamming,107,1.0,0.0
+lstm,S4c,intercept_resend,135,0.30617283950617286,0.06680370004182065
+lstm,S4c,jamming,63,0.7724867724867724,0.03304231745184337
 iforest,S0,intercept_resend,258,0.2596899224806202,0.07634773489764424
 iforest,S0,jamming,159,0.9811320754716982,0.016639945352607485
 iforest,S1,intercept_resend,265,0.919496855345912,0.030734067227347457
@@ -71,3 +91,7 @@ iforest,S3,faraday,170,0.6666666666666666,0.1270279555823178
 iforest,S3,loss,130,1.0,0.0
 iforest,S4,intercept_resend,182,0.6227106227106227,0.13167721221991718
 iforest,S4,jamming,109,1.0,0.0
+iforest,S4b,intercept_resend,140,0.019047619047619046,0.008247860988423226
+iforest,S4b,jamming,107,0.9875389408099688,0.014275936744410718
+iforest,S4c,intercept_resend,135,0.0,0.0
+iforest,S4c,jamming,63,0.3386243386243386,0.1056877479123713

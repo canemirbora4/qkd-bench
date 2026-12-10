@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- Benchmark: stealthy adaptive attacker sets S4b (aims under D0's calibrated alarm level,
+  QBER about 0.048) and S4c (inside the honest spread, about 0.035). S4 is unchanged.
+- `generate --sets` simulates selected sets; `evaluate --data` takes several data folders and
+  rejects scenario names that appear in two of them.
+- `attacked_qber.csv`: QBER of attacked windows in S4, S4b and S4c next to the honest windows.
+- S0 to S4 results unchanged from 0.2.0.
+
 ## 0.2.0
 
 - Detectors behind one interface (`qkd_bench.detectors`): QBER threshold, XGBoost on one window,

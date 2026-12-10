@@ -251,6 +251,7 @@ def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
     axes[1].axhline(TARGET_FAR, color="black", ls="--", lw=1, label="target FAR 1%")
     axes[1].set_ylabel("FAR (honest windows)")
     axes[1].set_yscale("symlog", linthresh=0.01)
+    axes[1].set_ylim(0, 1.3)
     axes[1].set_xticks(x, sets)
     axes[1].legend(loc="upper left", fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()

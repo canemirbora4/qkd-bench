@@ -1,0 +1,179 @@
+{
+  "versions": {
+    "qkd-bench": "0.2.0",
+    "sequence": "1.3.1",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "xgboost": "3.4.1",
+    "torch": "2.15.0",
+    "matplotlib": "3.11.2",
+    "python": "3.12.11"
+  },
+  "git_head_at_evaluation": "de9067d",
+  "cpu": "Apple M4",
+  "cpu_count": 10,
+  "sets": {
+    "T": {
+      "distance_km": 25.0,
+      "noise": "medium",
+      "attacks": "A_train",
+      "seeds_per_config": 10,
+      "seed_offset": 100000
+    },
+    "V": {
+      "distance_km": 25.0,
+      "noise": "medium",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 200000
+    },
+    "S0": {
+      "distance_km": 25.0,
+      "noise": "medium",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 300000
+    },
+    "S1": {
+      "distance_km": 25.0,
+      "noise": "high",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 400000
+    },
+    "S2a": {
+      "distance_km": 10.0,
+      "noise": "medium",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 500000
+    },
+    "S2b": {
+      "distance_km": 50.0,
+      "noise": "medium",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 600000
+    },
+    "S3": {
+      "distance_km": 25.0,
+      "noise": "medium",
+      "attacks": "A_unseen",
+      "seeds_per_config": 5,
+      "seed_offset": 700000
+    },
+    "S4": {
+      "distance_km": 25.0,
+      "noise": "medium",
+      "attacks": "A_adapt",
+      "seeds_per_config": 5,
+      "seed_offset": 800000
+    },
+    "C_low": {
+      "distance_km": 25.0,
+      "noise": "low",
+      "attacks": "A_train",
+      "seeds_per_config": 5,
+      "seed_offset": 900000
+    }
+  },
+  "seed_rule": "seed = offset + 1000 * attack_config_index + i",
+  "model_seeds": [
+    0,
+    1,
+    2
+  ],
+  "target_far": 0.01,
+  "generation": {
+    "wall_s": 3727.1716339588165,
+    "jobs": 8
+  },
+  "evaluation_wall_s": 10.337189197540283,
+  "fit_and_score_s": [
+    {
+      "detector": "qber_threshold",
+      "seed": 0,
+      "fit_and_score_s": 0.0019252300262451172,
+      "epochs": null
+    },
+    {
+      "detector": "xgb_window",
+      "seed": 0,
+      "fit_and_score_s": 0.3818321228027344,
+      "epochs": null,
+      "best_iteration": 122
+    },
+    {
+      "detector": "xgb_window",
+      "seed": 1,
+      "fit_and_score_s": 0.42218804359436035,
+      "epochs": null,
+      "best_iteration": 147
+    },
+    {
+      "detector": "xgb_window",
+      "seed": 2,
+      "fit_and_score_s": 0.3989288806915283,
+      "epochs": null,
+      "best_iteration": 126
+    },
+    {
+      "detector": "xgb_temporal",
+      "seed": 0,
+      "fit_and_score_s": 6.677949905395508,
+      "epochs": null,
+      "best_iteration": 122
+    },
+    {
+      "detector": "xgb_temporal",
+      "seed": 1,
+      "fit_and_score_s": 6.022163152694702,
+      "epochs": null,
+      "best_iteration": 119
+    },
+    {
+      "detector": "xgb_temporal",
+      "seed": 2,
+      "fit_and_score_s": 5.816371917724609,
+      "epochs": null,
+      "best_iteration": 128
+    },
+    {
+      "detector": "lstm",
+      "seed": 0,
+      "fit_and_score_s": 3.5400068759918213,
+      "epochs": 40
+    },
+    {
+      "detector": "lstm",
+      "seed": 1,
+      "fit_and_score_s": 3.5719077587127686,
+      "epochs": 40
+    },
+    {
+      "detector": "lstm",
+      "seed": 2,
+      "fit_and_score_s": 3.572141170501709,
+      "epochs": 40
+    },
+    {
+      "detector": "iforest",
+      "seed": 0,
+      "fit_and_score_s": 0.8640120029449463,
+      "epochs": null
+    },
+    {
+      "detector": "iforest",
+      "seed": 1,
+      "fit_and_score_s": 0.8289148807525635,
+      "epochs": null
+    },
+    {
+      "detector": "iforest",
+      "seed": 2,
+      "fit_and_score_s": 0.5808758735656738,
+      "epochs": null
+    }
+  ]
+}

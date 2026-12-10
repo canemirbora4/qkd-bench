@@ -169,13 +169,13 @@ def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
     mean, _ = _pivot(results_df, "auc")
     mean = mean.drop(index=FIXED_RULE, errors="ignore")
     fig, ax = plt.subplots(figsize=(8, 3.6))
-    im = ax.imshow(mean.to_numpy(), cmap="viridis", vmin=0.5, vmax=1.0, aspect="auto")
+    im = ax.imshow(mean.to_numpy(), cmap="viridis", vmin=0.3, vmax=1.0, aspect="auto")
     ax.set_xticks(range(mean.shape[1]), mean.columns)
     ax.set_yticks(range(mean.shape[0]), [_label(d) for d in mean.index])
     for i in range(mean.shape[0]):
         for j in range(mean.shape[1]):
             v = mean.iat[i, j]
-            ax.text(j, i, f"{v:.3f}", ha="center", va="center", color="white" if v < 0.8 else "black", fontsize=10)
+            ax.text(j, i, f"{v:.3f}", ha="center", va="center", color="white" if v < 0.75 else "black", fontsize=10)
     ax.set_title("AUC by test set (mean over model seeds)")
     fig.colorbar(im, ax=ax, label="AUC")
     fig.tight_layout()
@@ -188,23 +188,25 @@ def figures(results_df: pd.DataFrame, fig_dir: Path) -> None:
     x = np.arange(len(sc.TEST_SETS))
     w = 0.8 / len(dets)
     colors = plt.get_cmap("tab10")
-    fig, axes = plt.subplots(2, 1, figsize=(11, 6.5), sharex=True)
+    fig, axes = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
     for k, d in enumerate(dets):
         off = (k - (len(dets) - 1) / 2) * w
         axes[0].bar(x + off, tpr.loc[d], w, yerr=tpr_sd.loc[d], color=colors(k), label=_label(d), capsize=2)
         axes[1].bar(x + off, far.loc[d], w, yerr=far_sd.loc[d], color=colors(k), capsize=2)
     axes[0].set_ylabel("TPR (attacked windows)")
     axes[0].set_ylim(0, 1)
-    axes[0].set_title("Detection rate and realized false alarm rate (threshold: 1% FAR on V)")
+    axes[0].set_title("Detection rate and realized false alarm rate (threshold: 1% FAR on V)", pad=8)
     axes[1].axhline(TARGET_FAR, color="black", ls="--", lw=1, label="target FAR 1%")
     axes[1].set_ylabel("FAR (honest windows)")
     axes[1].set_yscale("symlog", linthresh=0.01)
     axes[1].set_xticks(x, sc.TEST_SETS)
     axes[1].legend(loc="upper left", fontsize=9)
-    axes[0].legend(ncol=3, fontsize=9, loc="upper right")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, ncol=len(dets), fontsize=9, loc="upper center", bbox_to_anchor=(0.5, 0.995),
+               frameon=False)
     for ax in axes:
         ax.grid(axis="y", alpha=0.3)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(fig_dir / "tpr_far.png", dpi=160)
     plt.close(fig)
 
@@ -239,7 +241,7 @@ def write_meta(out: Path, data_dir: str, timing: list[dict], eval_s: float) -> N
     gen = Path(data_dir) / "generate_time.json"
     meta = {
         "versions": _versions(),
-        "git_commit_of_code": _git(),
+        "git_head_at_evaluation": _git(),
         "cpu": _cpu(),
         "cpu_count": os.cpu_count(),
         "sets": {k: {"distance_km": v[0], "noise": v[1], "attacks": v[2], "seeds_per_config": v[3],
@@ -254,17 +256,19 @@ def write_meta(out: Path, data_dir: str, timing: list[dict], eval_s: float) -> N
     (out / "meta.json").write_text(json.dumps(meta, indent=2, default=float) + "\n")
 
 
-def _fmt(m: float, s: float, digits: int = 3) -> str:
+def _fmt(m: float, s: float, digits: int = 3, sign: bool = False) -> str:
     if np.isnan(m):
         return "n/a"
-    return f"{m:.{digits}f} ± {s:.{digits}f}" if s > 0 else f"{m:.{digits}f}"
+    v = f"{m:+.{digits}f}" if sign else f"{m:.{digits}f}"
+    return f"{v} ± {s:.{digits}f}" if s > 0 else v
 
 
-def _md(mean: pd.DataFrame, std: pd.DataFrame, digits: int = 3) -> str:
+def _md(mean: pd.DataFrame, std: pd.DataFrame, digits: int = 3, sign: bool = False) -> str:
     cols = list(mean.columns)
     lines = ["| detector | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for d in mean.index:
-        lines.append(f"| {_label(d)} | " + " | ".join(_fmt(mean.at[d, c], std.at[d, c], digits) for c in cols) + " |")
+        cells = [_fmt(mean.at[d, c], std.at[d, c], digits, sign) for c in cols]
+        lines.append(f"| {_label(d)} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -282,6 +286,6 @@ def write_notes(out: Path, results_df: pd.DataFrame, pa: pd.DataFrame, natural: 
     text = NOTES.format(
         natural="\n".join(nat),
         auc=_md(auc_m, auc_s), tpr=_md(tpr_m, tpr_s), far=_md(far_m, far_s),
-        drop=_md(drop, drop * 0),
+        drop=_md(drop, drop * 0, sign=True),
     )
     (out / "notes.md").write_text(text)

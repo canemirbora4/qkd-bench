@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Detectors behind one interface (`qkd_bench.detectors`): QBER threshold, XGBoost on one window,
+  temporal XGBoost (after Isha et al. 2026), LSTM (after Al-Kuwari et al. 2026), Isolation
+  Forest (after Mohamed & Al-Kuwari 2026). Optional `ml` extra.
+- Benchmark v1 (`qkd_bench.benchmark`): scenario table (`benchmark/scenarios_v1.json`), data
+  generation, evaluation (AUC, TPR and realized FAR at a 1% FAR threshold, episode detection,
+  per-attack TPR) and results in `benchmark_results/`.
+
 ## 0.1.1
 
 - MIT license; SeQUeNCe notice in `THIRD_PARTY_NOTICES.md` and source comments on adapted code.

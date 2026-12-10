@@ -50,6 +50,30 @@ AUC change from S0:
 Episode detection, median delay and TPR per attack type are in `results.csv` and
 `per_attack.csv`; figures in `figures/`.
 
+## Findings
+
+- **S0, same conditions.** D1 to D3 detect about 99% of attacked windows at 1% false alarms.
+  The QBER alone (D0) ranks well (AUC 0.99) but catches 57% at the calibrated threshold, and
+  the standard abort rule qber > 0.11 catches almost nothing (0.2%): these attacks stay far
+  below 11%.
+- **S1, more noise.** Rankings hold (AUC 0.99 or more for D0 to D3), but the thresholds set on
+  V are now too low: realized false alarms rise to 5% (D0), about 20% (D1, D2), 44% (D4) and
+  67% (D3). Under a noise shift the threshold, not the model, fails first.
+- **S2, other distance.** The click rate changes (0.028 per pulse at 25 km, 0.049 at 10 km,
+  0.010 at 50 km). D3 and D4 rely on absolute rates and alarm on every honest window
+  (false alarm rate 1.0); D3's AUC at 50 km falls to 0.39, below chance. The XGBoost
+  detectors and D0 are almost unaffected.
+- **S3, unseen attacks.** Loss DoS leaves the QBER unchanged: D0 catches 10% of it, D1/D2
+  about 40%, D4 (one-class) all of it. Faraday rotation raises the QBER and is caught best by
+  D0 to D3 (84 to 87%). No detector is best on both; D3 has the best average TPR (0.90).
+- **S4, adaptive attacker.** The attackers keep the QBER just under the abort threshold
+  (about 0.10), which is four times the honest level, so every calibrated detector catches
+  them (AUC 1.0); only the fixed 0.11 rule misses them (TPR 2.4%). An attacker that hides
+  under the calibrated threshold instead is future work.
+- **History.** D2 (temporal statistics over 10 windows) is not better than D1 (current window
+  only). Our windows already hold about 10,000 sifted bits, so a single window is informative.
+  Alarms come in the first attacked window of an episode (median delay 0 for all detectors).
+
 ## Detectors: what comes from the papers and what we chose
 
 None of the papers publishes code; D2 to D4 are our implementations in their spirit.
@@ -117,4 +141,17 @@ for Intrusion Detection in Quantum Key Distribution", arXiv:2603.03502.
 - An extra honest-only set `C_low` (25 km, low noise, 5 seeds) is generated only to measure
   the low noise level for `natural_qber.csv`.
 - The `ml` extra does not list matplotlib: SeQUeNCe already requires it.
+- Data generation took 62 minutes on 8 jobs (Apple M4), slightly above the expected 30 to 60;
+  no seeds were removed. The 10 km runs are the slowest (about 200 s each).
+
+## Observations
+
+- In the S4 run with both adaptive attacks, the two attacks share one QBER budget. When both
+  are scheduled, intercept-resend (which acts first) takes the whole budget, so windows are
+  labelled either `intercept_resend` or `jamming`, never both.
+- Honest windows of one run are correlated (drift changes over minutes), so the 1% threshold
+  on V rests on the excursions of a few runs. On S0, with the same conditions, the realized
+  false alarm rate is 0 to 0.6% rather than exactly 1%.
+- D3 trained for the full 40 epochs with every model seed: the validation loss kept falling,
+  so early stopping (patience 5) never triggered.
 """

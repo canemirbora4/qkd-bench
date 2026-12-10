@@ -125,6 +125,19 @@ Labels:
 An attack is `scheduled` when its schedule is on and `active` only if it actually changed the
 window; an adaptive attacker can be scheduled but inactive when it has no room under its cap.
 
+## Benchmark
+
+Five detectors (QBER threshold, XGBoost, temporal XGBoost, LSTM, Isolation Forest) trained once
+and tested under changed noise, distance and attacks. Needs the `ml` extra
+(`pip install -e ".[ml]"`).
+
+```bash
+python -m qkd_bench.benchmark generate --out data/bench_v1 --jobs 8   # about 1 hour on 8 cores
+python -m qkd_bench.benchmark evaluate --data data/bench_v1 --out benchmark_results
+```
+
+Results: [`benchmark_results/notes.md`](benchmark_results/notes.md).
+
 ## Tests, license, authors
 
 `pytest -q` checks every module against a closed-form expectation.

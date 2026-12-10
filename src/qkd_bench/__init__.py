@@ -1,6 +1,6 @@
 """qkd-bench: a SeQUeNCe-based test bed for ML attack detectors in BB84 QKD."""
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 from .config import (DetectorConfig, DriftConfig, FaradayConfig, InterceptResendConfig, JammerConfig,
                      LinkConfig, LossAttackConfig, RamanConfig, ScenarioConfig, ScheduleConfig,

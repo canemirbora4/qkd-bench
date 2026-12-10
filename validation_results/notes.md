@@ -196,7 +196,7 @@ None. All requested columns are produced.
   when calibrating the jammer.
 - Raman coefficients are order-of-magnitude defaults; they should be calibrated against
   published measurements.
-- Speed: ~0.6-0.8 million pulses per second per core, see performance.csv.
+- Speed: single process on Apple M4: 137,761 pulses/s for unmodified SeQUeNCe BB84, 387,988 with all modules (see performance.csv).
 
 ## Performance
 
@@ -212,5 +212,5 @@ None. All requested columns are produced.
 
 ```
 .................................................................        [100%]
-65 passed in 44.28s
+65 passed in 44.11s
 ```

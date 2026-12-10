@@ -638,6 +638,21 @@ def main() -> None:
     print(f"done in {time.time() - t0:.0f}s")
 
 
+def speed_sentence(out: Path, perf: list[dict]) -> str:
+    """One line from performance.csv (single-process runs, one at a time)."""
+    try:
+        cpu = json.loads((out / "meta.json").read_text()).get("cpu_model") or "this machine"
+    except FileNotFoundError:
+        cpu = cpu_model()
+    by = {r["scenario"]: float(r["pulses_per_s"]) for r in perf}
+    raw = by.get("bb84_10km_no_noise_modules")
+    full = by.get("bb84_10km_all_noise")
+    if raw is None or full is None:
+        return "see performance.csv."
+    return (f"single process on {cpu}: {raw:,.0f} pulses/s for unmodified SeQUeNCe BB84, "
+            f"{full:,.0f} with all modules (see performance.csv).")
+
+
 def write_notes(out: Path, perf: list[dict]) -> None:
     tables, bad = analyse(out)
     tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
@@ -654,7 +669,7 @@ def write_notes(out: Path, perf: list[dict]) -> None:
     else:
         mismatches = "None: every pooled result is within 3 standard deviations of the theory."
     notes = NOTES_TEMPLATE.format(
-        mismatches=mismatches,
+        mismatches=mismatches, speed=speed_sentence(out, perf),
         tables=tables, pytest_tail="\n".join(tests.stdout.strip().splitlines()[-3:]),
         perf=md_table(pd.DataFrame(perf)))
     (out / "notes.md").write_text(notes)
@@ -750,7 +765,7 @@ None. All requested columns are produced.
   when calibrating the jammer.
 - Raman coefficients are order-of-magnitude defaults; they should be calibrated against
   published measurements.
-- Speed: ~0.6-0.8 million pulses per second per core, see performance.csv.
+- Speed: {speed}
 
 ## Performance
 

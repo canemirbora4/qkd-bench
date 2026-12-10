@@ -1,0 +1,5 @@
+"""Benchmark v1: detectors trained once, tested under changed conditions.
+
+    python -m qkd_bench.benchmark generate --out data/bench_v1 --jobs 8
+    python -m qkd_bench.benchmark evaluate --data data/bench_v1 --out benchmark_results
+"""

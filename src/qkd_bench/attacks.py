@@ -153,16 +153,34 @@ class InterceptResend(ChannelEffect):
                 "ir_info_window": int(self.info_window[k])}
 
 
+def jammed_qber_increase(p_n: float, p_s: float, e0: float = 0.0) -> float:
+    """QBER increase from jam clicks (probability p_n per tick, random detector) on top of
+    background clicks (probability p_s per tick, QBER e0).
+
+    When both occur in one tick, half the time they hit the same detector (one click with
+    the background bit) and half the time they make a double click, which BB84 discards:
+        A = p_s (1 - p_n / 2),  B = (1 - p_s) p_n,  increase = B (1/2 - e0) / (A + B)
+    """
+    a = p_s * (1 - p_n / 2)
+    b = (1 - p_s) * p_n
+    return b * (0.5 - e0) / (a + b)
+
+
+def jam_click_prob(delta: float, p_s: float, e0: float = 0.0) -> float:
+    """Jam click probability per tick that raises the QBER by `delta` (inverse of jammed_qber_increase)."""
+    return delta * p_s / ((1 - p_s) * (0.5 - e0 - delta) + delta * p_s / 2)
+
+
 class PartialJammer(NoisePhotonInjector):
     """Noise injection calibrated to a target increase of the pooled sifted QBER.
 
     A jam photon that clicks gives a random bit. With p_s the click probability
-    per slot from everything else (signal, dark counts, Raman), p_j the jam click
-    probability and e0 the QBER without jamming, the QBER rises by
-    (0.5 - e0) p_j / (p_s + p_j). Solving for p_j and dividing by the detector
-    efficiency gives the photon rate. The fixed policy assumes e0 = 0 (the
-    realized increase is then (1 - 2 e0) times the target); the cap policy uses
-    its estimate of e0. Dead time thins all clicks alike and cancels.
+    per slot from everything else (signal, dark counts, Raman) and e0 the QBER
+    without jamming, the jam click probability comes from jam_click_prob, which
+    includes ticks where a jam click and a background click coincide. Dividing
+    by the detector efficiency gives the photon rate. The fixed policy assumes
+    e0 = 0 (the realized increase is then (1 - 2 e0) times the target); the cap
+    policy uses its estimate of e0. Dead time thins all clicks alike and cancels.
     """
 
     label_prefix = "jam"
@@ -185,7 +203,7 @@ class PartialJammer(NoisePhotonInjector):
             return 0.0
         if delta >= 0.5 - e0:
             raise ValueError(f"QBER increase {delta} impossible with baseline QBER {e0}")
-        p_j = delta * self.p_s / (0.5 - e0 - delta)
+        p_j = jam_click_prob(delta, self.p_s, e0)
         if p_j >= 1:
             raise ValueError(f"QBER increase {delta} needs a jam click probability >= 1")
         photons_per_slot = -np.log1p(-p_j) / self.eta

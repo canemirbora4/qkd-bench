@@ -13,15 +13,11 @@
 | exp2 | theta=18 deg | -3.6 | 0.5 | multi-photon pulses (see below) |
 | exp2 | theta=20 deg | -4.0 | 0.2 | multi-photon pulses (see below) |
 | exp7 | 100 mW noise clicks | -4.2 | 0.0 | click attribution in shared ticks (see below) |
-| exp8 | target 0.02 | -5.3 | -0.8 | jammer calibration ignores signal/jam coincidences (see below) |
-| exp8 | target 0.04 | -6.1 | 0.1 | jammer calibration ignores signal/jam coincidences (see below) |
-| exp8 | target 0.06 | -7.5 | -0.2 | jammer calibration ignores signal/jam coincidences (see below) |
-| exp8 | target 0.08 | -7.1 | 1.1 | jammer calibration ignores signal/jam coincidences (see below) |
 
 Unexplained (|z| > 3 also against the refined model): 0
 
 "Requested theory" is the formula given in the task; "refined model" adds one effect the
-requested formula leaves out. Three effects explain every flagged row:
+requested formula leaves out. These effects explain every flagged row:
 
 1. **Multi-photon pulses (exp1, exp2).** Pulses carry a Poisson number of photons
    (mu = 0.5) and BB84 discards double clicks. A single click is wrong only if every
@@ -30,12 +26,11 @@ requested formula leaves out. Three effects explain every flagged row:
    QBER = (exp(m e) - 1) / ((exp(m e) - 1) + (exp(m (1-e)) - 1)) for drift with per-photon error
    e, and the analogous expression for intercept-resend ("theory_poisson"). The difference
    is about 1-2% relative, which is many standard deviations with ~190,000 sifted bits.
-2. **Coincidences in one tick (exp8).** The jammer's calibration (module code, unchanged)
-   assumes jam clicks and signal clicks never share a tick. When they do, half the time they
-   hit the same detector (one correct click) and half the time they make a discarded double
-   click, so the realized increase is below the target by about the signal click
-   probability (7.6% at 10 km; ~1% at the default 50 km). "theory_coincidence" includes this
-   and matches. **This is a real calibration inaccuracy of the jammer at short distances.**
+2. **Coincidences in one tick (exp8). Fixed.** When a jam click and a signal click share a
+   tick, half the time they hit the same detector (one correct click) and half the time they
+   make a discarded double click. The jammer's calibration now includes this
+   (`attacks.jam_click_prob`), and the realized increase matches the target at every level.
+   Before the fix, the realized increase was about 7.6% below target at 10 km.
 3. **Click attribution in shared ticks (exp7 n_noise_clicks).** When a signal photon and a
    Raman photon reach the same detector in the same tick, the detector clicks once, and the
    click is attributed to whichever event the simulator processes first. Noise clicks are
@@ -132,11 +127,11 @@ requested formula leaves out. Three effects explain every flagged row:
 | jam_level | n_pulses | n_clicks | n_sifted | n_err | qber | theory_target | z_vs_target | theory_coincidence | z_vs_coincidence |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 5000000 | 378537 | 188853 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 0.01 | 5000000 | 385821 | 192405 | 1846 | 0.0095943 | 0.01 | -1.7883 | 0.0092627 | 1.5187 |
-| 0.02 | 5000000 | 393016 | 195856 | 3587 | 0.018314 | 0.02 | -5.3281 | 0.018568 | -0.83016 |
-| 0.04 | 5000000 | 408887 | 203450 | 7601 | 0.037361 | 0.04 | -6.0755 | 0.037306 | 0.12996 |
-| 0.06 | 5000000 | 426376 | 211730 | 11882 | 0.056119 | 0.06 | -7.5203 | 0.056217 | -0.19658 |
-| 0.08 | 5000000 | 445363 | 220798 | 16765 | 0.075929 | 0.08 | -7.0509 | 0.075303 | 1.1141 |
+| 0.01 | 5000000 | 386238 | 192595 | 1981 | 0.010286 | 0.01 | 1.2607 | 0.01 | 1.2607 |
+| 0.02 | 5000000 | 394289 | 196418 | 3922 | 0.019968 | 0.02 | -0.1025 | 0.02 | -0.1025 |
+| 0.04 | 5000000 | 411414 | 204653 | 8241 | 0.040268 | 0.04 | 0.61907 | 0.04 | 0.61907 |
+| 0.06 | 5000000 | 429947 | 213594 | 12913 | 0.060456 | 0.06 | 0.88705 | 0.06 | 0.88705 |
+| 0.08 | 5000000 | 450399 | 223090 | 17814 | 0.079851 | 0.08 | -0.2591 | 0.08 | -0.2591 |
 
 ### exp9 adaptive attacker (seed 0, cap 0.11, margin 0.01)
 
@@ -213,9 +208,9 @@ None. All requested columns are produced.
 
 ## Unit tests
 
-`pytest -q` (63 tests, every module compared with a closed-form expectation):
+`pytest -q` (every module compared with a closed-form expectation):
 
 ```
-...............................................................          [100%]
-63 passed in 43.45s
+.................................................................        [100%]
+65 passed in 44.28s
 ```

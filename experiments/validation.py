@@ -320,7 +320,8 @@ def coincidence_qber(p_s, p_n):
 
 def jam_click_prob(target, p_s):
     """Jam click probability the module calibrates for a target increase (PartialJammer.rate_for_increase)."""
-    return target * p_s / (0.5 - target)
+    from qkd_bench.attacks import jam_click_prob as module_jam_click_prob
+    return module_jam_click_prob(target, p_s)
 
 
 def z(obs, n, p):
@@ -482,7 +483,7 @@ def analyse(out: Path) -> tuple[str, list[str]]:
                              for e, n, p in zip(d.n_err, d.n_sifted, d.theory_coincidence)]
     for _, r in d.iterrows():
         check("exp8", f"target {r.jam_level:g}", r.z_vs_target, r.z_vs_coincidence,
-              "jammer calibration ignores signal/jam coincidences (see below)")
+              "signal/jam coincidences (see below)")
     table("exp8 partial jamming (5 seeds pooled; baseline QBER is 0, so qber = increase)", d,
           ["jam_level", "n_pulses", "n_clicks", "n_sifted", "n_err", "qber", "theory_target", "z_vs_target",
            "theory_coincidence", "z_vs_coincidence"])
@@ -667,7 +668,7 @@ NOTES_TEMPLATE = """# Notes
 {mismatches}
 
 "Requested theory" is the formula given in the task; "refined model" adds one effect the
-requested formula leaves out. Three effects explain every flagged row:
+requested formula leaves out. These effects explain every flagged row:
 
 1. **Multi-photon pulses (exp1, exp2).** Pulses carry a Poisson number of photons
    (mu = 0.5) and BB84 discards double clicks. A single click is wrong only if every
@@ -676,12 +677,11 @@ requested formula leaves out. Three effects explain every flagged row:
    QBER = (exp(m e) - 1) / ((exp(m e) - 1) + (exp(m (1-e)) - 1)) for drift with per-photon error
    e, and the analogous expression for intercept-resend ("theory_poisson"). The difference
    is about 1-2% relative, which is many standard deviations with ~190,000 sifted bits.
-2. **Coincidences in one tick (exp8).** The jammer's calibration (module code, unchanged)
-   assumes jam clicks and signal clicks never share a tick. When they do, half the time they
-   hit the same detector (one correct click) and half the time they make a discarded double
-   click, so the realized increase is below the target by about the signal click
-   probability (7.6% at 10 km; ~1% at the default 50 km). "theory_coincidence" includes this
-   and matches. **This is a real calibration inaccuracy of the jammer at short distances.**
+2. **Coincidences in one tick (exp8). Fixed.** When a jam click and a signal click share a
+   tick, half the time they hit the same detector (one correct click) and half the time they
+   make a discarded double click. The jammer's calibration now includes this
+   (`attacks.jam_click_prob`), and the realized increase matches the target at every level.
+   Before the fix, the realized increase was about 7.6% below target at 10 km.
 3. **Click attribution in shared ticks (exp7 n_noise_clicks).** When a signal photon and a
    Raman photon reach the same detector in the same tick, the detector clicks once, and the
    click is attributed to whichever event the simulator processes first. Noise clicks are
@@ -758,7 +758,7 @@ None. All requested columns are produced.
 
 ## Unit tests
 
-`pytest -q` (63 tests, every module compared with a closed-form expectation):
+`pytest -q` (every module compared with a closed-form expectation):
 
 ```
 {pytest_tail}

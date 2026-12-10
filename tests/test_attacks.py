@@ -42,9 +42,20 @@ def test_scheduled_attack_labels_and_effect():
 def test_jammer_hits_target_qber_increase(baseline):
     target = 0.03
     r = run_scenario(fast_cfg(**{"jammer.enabled": True, "jammer.target_qber_increase": target}))
-    assert abs(pooled(r) - target) < 0.008
+    assert abs(pooled(r) - target) < 0.004            # ~3 sigma with ~15k sifted bits
     assert mean(r, "click_rate") > mean(baseline, "click_rate")
     assert all(row["attack"] == "jamming" and row["jam_injected"] > 0 for row in r.rows)
+
+
+def test_jammer_calibration_inverts_the_coincidence_model():
+    from qkd_bench.attacks import jam_click_prob, jammed_qber_increase
+    for p_s in (1e-4, 0.01, 0.076, 0.3):
+        for e0 in (0.0, 0.02, 0.1):
+            for d in (0.005, 0.03, 0.1, 0.25):
+                p_n = jam_click_prob(d, p_s, e0)
+                assert abs(jammed_qber_increase(p_n, p_s, e0) - d) < 1e-9, (p_s, e0, d)
+    # e0 = 0 and p_s -> 0 give back the old formula d p_s / (1/2 - d)
+    assert abs(jam_click_prob(0.03, 1e-9) / (0.03 * 1e-9 / 0.47) - 1) < 1e-6
 
 
 def test_jammer_calibration_holds_on_default_link():

@@ -96,6 +96,8 @@ def test_evaluate_end_to_end_with_qber_threshold(tmp_path):
     res = pd.read_csv(tmp_path / "out" / "results.csv")
     assert set(res.test_set) == set(TEST_SETS)
     assert {"qber_threshold", "qber_threshold@0.11"} == set(res.detector)
+    att = pd.read_csv(tmp_path / "out" / "attacked_qber.csv")
+    assert set(att.test_set) == {"S4", "S4b", "S4c"} and "honest" in set(att.windows)
     for f in ("per_attack.csv", "natural_qber.csv", "meta.json", "notes.md", "figures/auc_heatmap.png",
               "figures/tpr_far.png"):
         assert (tmp_path / "out" / f).exists(), f

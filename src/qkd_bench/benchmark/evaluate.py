@@ -147,12 +147,36 @@ def evaluate(data_dir, out_dir: str, jobs: int = 8, detectors=None) -> None:
     pa.to_csv(out / "per_attack.csv", index=False)
     natural = natural_qber(data_dir)
     natural.to_csv(out / "natural_qber.csv", index=False)
+    d0_thr = threshold_at_far(frames[sc.VAL_SET].loc[v_honest, "qber"].to_numpy())
+    attacked = attacked_qber(frames, d0_thr)
+    attacked.to_csv(out / "attacked_qber.csv", index=False)
 
     figures(results_df, out / "figures")
     eval_s = time.time() - t_start
     write_meta(out, data_dir, timing, eval_s)
     write_notes(out, results_df, pa, natural)
     print(f"evaluation done in {eval_s:.0f}s")
+
+
+ADAPTIVE_SETS = ("S4", "S4b", "S4c")
+
+
+def attacked_qber(frames: dict[str, pd.DataFrame], d0_threshold: float) -> pd.DataFrame:
+    """QBER of attacked windows per adaptive set and attack label, next to that set's honest windows,
+    with the share above D0's V-calibrated threshold."""
+    rows = []
+    for ts in [t for t in ADAPTIVE_SETS if t in frames]:
+        f = frames[ts]
+        att = f["is_attack"].to_numpy(bool)
+        groups = [("honest", ~att)] + [(a, att & (f["attack"].to_numpy() == a))
+                                       for a in sorted(set(f.loc[att, "attack"]))]
+        for label, m in groups:
+            q = f.loc[m, "qber"]
+            rows.append({"test_set": ts, "windows": label, "n_windows": int(m.sum()), "mean_qber": q.mean(),
+                         "p95_qber": q.quantile(0.95), "max_qber": q.max(),
+                         "share_above_d0_threshold": float((q > d0_threshold).mean()),
+                         "d0_threshold": d0_threshold})
+    return pd.DataFrame(rows)
 
 
 def natural_qber(data_dir) -> pd.DataFrame:
